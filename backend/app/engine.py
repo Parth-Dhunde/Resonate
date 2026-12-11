@@ -519,11 +519,15 @@ class Engine:
             "embedding_method": self.a.embedding_method,
         }
 
+    def map_ids(self) -> np.ndarray:
+        """Songs shown on the Universe map: all of them, or the MAP_POINTS most viewed (sorted by id)."""
+        if self.n <= MAP_POINTS:  # the map shows the most-viewed songs; cluster sizes still count everyone
+            return np.arange(self.n)
+        return np.sort(np.argsort(-self._views, kind="stable")[:MAP_POINTS])
+
     def clusters(self) -> dict:
         a = self.a
-        ids = np.arange(self.n)
-        if self.n > MAP_POINTS:  # the map shows the most-viewed songs; cluster sizes still count everyone
-            ids = np.sort(np.argsort(-self._views, kind="stable")[:MAP_POINTS])
+        ids = self.map_ids()
         xs, ys = np.round(a.coords[ids, 0].astype(float), 4).tolist(), np.round(a.coords[ids, 1].astype(float), 4).tolist()
         labels = a.labels[ids].tolist()
         df = a.df.iloc[ids]

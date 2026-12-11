@@ -45,10 +45,16 @@ const CREDITS = [
     use: "Genre and audio features (energy, danceability, mood, tempo) for the songs it covers.",
   },
   {
+    name: "iTunes Search API",
+    by: "Apple",
+    href: "https://performance-partners.apple.com/search-api",
+    use: "Album artwork, 30-second previews and Apple Music links.",
+  },
+  {
     name: "Deezer API",
     by: "Deezer",
     href: "https://developers.deezer.com/api",
-    use: "Album artwork and 30-second previews.",
+    use: "Artwork and previews for songs Apple doesn't have, where Deezer is available.",
   },
 ];
 
@@ -105,7 +111,7 @@ export default function AboutPage() {
           </Reveal>
           <Reveal delay={0.05}>
             <p>
-              Album art and previews load directly from Deezer. &ldquo;Listen on&rdquo; and Genius links take you to those services, where their
+              Album art and previews load directly from Apple (iTunes) or Deezer. &ldquo;Listen on&rdquo; and Genius links take you to those services, where their
               own privacy policies apply.
             </p>
           </Reveal>

@@ -96,14 +96,18 @@ export interface ClustersResponse {
   clusters: ClusterInfo[];
 }
 
-/** Deezer match for a song. Every field is null when there is no confident match or Deezer is unreachable. */
+/** Artwork + preview for a song (iTunes, else Deezer). Every media field is null when there is no confident match. */
 export interface Media {
-  /** 30-second MP3. Signed and short-lived: refetch before playing if it is more than a few minutes old. */
+  /** 30-second preview: AAC (.m4a) from iTunes, or a signed, short-lived MP3 from Deezer (refetch after a few minutes). */
   preview_url: string | null;
   cover_small: string | null;
   cover_medium: string | null;
   cover_xl: string | null;
   deezer_url: string | null;
+  apple_music_url: string | null;
+  source: "itunes" | "deezer" | null;
+  /** Set when a provider was busy or unreachable (nothing was decided): ask again after this many seconds. */
+  retry_after: number | null;
 }
 
 export interface Health {
@@ -166,5 +170,6 @@ export const api = {
   compare: (songId: number) => request<CompareResponse>(`/compare?song_id=${songId}`),
   clusters: () => request<ClustersResponse>("/clusters"),
   /** preview=false: covers only (cheap). Use preview=true right before playing. */
-  media: (songId: number, preview = true) => request<Media>(`/track/${songId}/media?preview=${preview}`, { track: false }),
+  media: (songId: number, { preview = true, refresh = false } = {}) =>
+    request<Media>(`/track/${songId}/media?preview=${preview}${refresh ? "&refresh=true" : ""}`, { track: false }),
 };

@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Loader2, Pause, Play, X } from "lucide-react";
+import { Loader2, Pause, Play, VolumeX, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
-import { player, usePlayer, usePlayerProgress } from "@/lib/player";
+import { player, UNAVAILABLE_TEXT, usePlayer, usePlayerProgress } from "@/lib/player";
+import { cn } from "@/lib/utils";
 import { ListenLinks } from "./ListenLinks";
 
 const PREVIEW_SECONDS = 30;
@@ -12,7 +13,7 @@ const fmt = (s: number) => `0:${String(Math.floor(s)).padStart(2, "0")}`;
 
 /** The single global player bar. Appears once something is played; reserves its height via --player-h. */
 export function MiniPlayer() {
-  const { track, status } = usePlayer();
+  const { track, status, reason } = usePlayer();
   const progress = usePlayerProgress(track?.id);
   const reduce = useReducedMotion();
   const bar = useRef<HTMLDivElement>(null);
@@ -34,6 +35,7 @@ export function MiniPlayer() {
   }, [track]);
 
   const playing = status === "playing";
+  const unavailable = status === "unavailable";
   return (
     <AnimatePresence>
       {track && (
@@ -68,11 +70,16 @@ export function MiniPlayer() {
             <button
               type="button"
               onClick={() => (playing || status === "loading" ? player.pause() : player.resume())}
-              disabled={status === "unavailable"}
-              aria-label={playing ? "Pause" : "Play"}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg text-ink transition-transform hover:scale-105 disabled:opacity-40"
+              disabled={unavailable}
+              aria-label={unavailable ? "Preview unavailable" : playing ? "Pause" : "Play"}
+              className={cn(
+                "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-transform",
+                unavailable ? "border border-dashed border-line text-fg-3" : "bg-fg text-ink hover:scale-105",
+              )}
             >
-              {status === "loading" ? (
+              {unavailable ? (
+                <VolumeX size={16} aria-hidden />
+              ) : status === "loading" ? (
                 <Loader2 size={16} className="animate-spin" aria-hidden />
               ) : playing ? (
                 <Pause size={16} fill="currentColor" aria-hidden />
@@ -82,22 +89,40 @@ export function MiniPlayer() {
             </button>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{track.title}</p>
-              <p className="truncate text-xs text-fg-2">
-                {status === "unavailable" ? "No preview available for this song" : track.artist}
-              </p>
+              {unavailable ? (
+                <p className="line-clamp-2 text-xs text-fg-2" role="status">
+                  <span className="font-semibold text-data-yellow/90">Preview unavailable.</span> {UNAVAILABLE_TEXT[reason ?? "none"]}
+                  {reason === "busy" ? "." : ". Try one of these instead."}
+                </p>
+              ) : (
+                <p className="truncate text-xs text-fg-2">{track.artist}</p>
+              )}
             </div>
-            <span className="hidden font-mono text-xs tabular-nums text-fg-3 sm:block" aria-hidden>
-              {fmt(progress * PREVIEW_SECONDS)} / {fmt(PREVIEW_SECONDS)}
-            </span>
-            <ListenLinks title={track.title} artist={track.artist} compact className="hidden lg:flex" />
-            {track.deezerUrl && (
+            {unavailable && reason === "busy" && (
+              <button type="button" onClick={() => player.toggle(track)} className="chip shrink-0 transition-colors hover:border-violet/60 hover:text-fg">
+                Try again
+              </button>
+            )}
+            {!unavailable && (
+              <span className="hidden font-mono text-xs tabular-nums text-fg-3 sm:block" aria-hidden>
+                {fmt(progress * PREVIEW_SECONDS)} / {fmt(PREVIEW_SECONDS)}
+              </span>
+            )}
+            <ListenLinks
+              title={track.title}
+              artist={track.artist}
+              appleMusicUrl={track.source === "itunes" ? track.sourceUrl : null}
+              compact
+              className={unavailable ? "hidden sm:flex" : "hidden lg:flex"}
+            />
+            {track.sourceUrl && !unavailable && (
               <a
-                href={track.deezerUrl}
+                href={track.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hidden font-mono text-[10px] uppercase tracking-widest text-fg-3 transition-colors hover:text-fg md:block"
               >
-                Preview · Deezer
+                Preview · {track.source === "itunes" ? "Apple Music" : "Deezer"}
               </a>
             )}
             <button

@@ -99,7 +99,7 @@ export function SongDetail({
                   </motion.div>
                   <PlayButton song={song} size={64} className="absolute bottom-4 right-4" />
                 </div>
-                <DeezerCredit id={song.id} />
+                <MediaCredit id={song.id} />
               </div>
               <div className="flex flex-col gap-6">
                 <div>
@@ -131,7 +131,7 @@ export function SongDetail({
                   <p className="eyebrow mb-3">Song signature</p>
                   <KeywordChips terms={song.keywords.map((term) => ({ term }))} glow={false} />
                 </div>
-                <ListenLinks title={song.title} artist={song.artist} />
+                <ListenLinks title={song.title} artist={song.artist} songId={song.id} />
               </div>
             </div>
             {song.has_audio ? (
@@ -168,18 +168,19 @@ export function SongDetail({
   );
 }
 
-/** Attribution for Deezer artwork/previews, shown only when this song matched on Deezer. */
-function DeezerCredit({ id }: { id: number }) {
+/** Attribution for real artwork/previews: the matched track's page on Apple Music or Deezer. */
+function MediaCredit({ id }: { id: number }) {
   const media = useMedia(id);
-  if (!media?.deezer_url) return null;
+  const href = media?.apple_music_url ?? media?.deezer_url;
+  if (!href) return null;
   return (
     <a
-      href={media.deezer_url}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       className="w-fit font-mono text-[10px] uppercase tracking-widest text-fg-3 transition-colors hover:text-fg"
     >
-      Artwork &amp; preview via Deezer ↗
+      Artwork &amp; preview via {media?.source === "itunes" ? "Apple Music" : "Deezer"} ↗
     </a>
   );
 }

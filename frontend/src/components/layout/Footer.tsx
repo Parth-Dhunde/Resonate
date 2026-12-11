@@ -6,6 +6,7 @@ const CREDITS = [
   { label: "Genius Song Lyrics", href: "https://www.kaggle.com/datasets/carlosgdcj/genius-song-lyrics-with-language-information" },
   { label: "Spotify Million Song Dataset", href: "https://www.kaggle.com/datasets/notshrirang/spotify-million-song-dataset" },
   { label: "Spotify Tracks Dataset", href: "https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset" },
+  { label: "iTunes Search API", href: "https://performance-partners.apple.com/search-api" },
   { label: "Deezer API", href: "https://developers.deezer.com/api" },
 ];
 
@@ -58,13 +59,13 @@ export function Footer() {
             ))}
           </ul>
           <p className="mt-6 text-xs leading-relaxed text-fg-3">
-            Songs, lyrics, recordings and artwork belong to their artists and rights holders. Artwork and previews via Deezer.
+            Songs, lyrics, recordings and artwork belong to their artists and rights holders. Artwork and previews via Apple Music and Deezer.
           </p>
         </div>
       </div>
       <div className="container-x flex flex-col gap-3 border-t border-line py-6 text-xs text-fg-3 sm:flex-row sm:items-center sm:justify-between">
         <span className="inline-flex items-center gap-2">
-          <LogoMark className="h-5 w-5" animate={false} /> resonate © {new Date().getFullYear()}
+          <LogoMark className="h-5 w-5 shrink-0" animate={false} /> Resonate © 2026 · Built by Parth Dhunde
         </span>
         <span className="font-mono">Lyrics are never shown: only keywords, scores &amp; metadata.</span>
       </div>

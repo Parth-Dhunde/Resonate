@@ -1,6 +1,6 @@
 # resonate
 
-**Find songs that feel the same.** A music discovery app that recommends songs by meaning: lyrics (TF-IDF + sentence embeddings) and sound (Spotify audio features), blended into one hybrid score. It has 30-second previews and album art from Deezer, wrapped in a motion-driven interface.
+**Find songs that feel the same.** A music discovery app that recommends songs by meaning: lyrics (TF-IDF + sentence embeddings) and sound (Spotify audio features), blended into one hybrid score. It has 30-second previews and album art from Apple's iTunes Search API (Deezer as a fallback), wrapped in a motion-driven interface.
 
 ```
 resonate/
@@ -8,7 +8,7 @@ resonate/
 │   ├── app/
 │   │   ├── data.py          dataset loading (Kaggle CSVs, or a synthetic demo catalogue)
 │   │   ├── engine.py        TF-IDF, audio scaling, embeddings + HNSW index, KMeans, t-SNE, scoring
-│   │   ├── media.py         Deezer artwork/previews: matching, SQLite cache, throttling
+│   │   ├── media.py         artwork/previews: iTunes → Deezer chain, matching, SQLite cache, rate limiting
 │   │   └── main.py          HTTP endpoints
 │   ├── data/                put the Kaggle CSVs here (git-ignored)
 │   ├── cache/               joblib artefacts + media.sqlite (auto-created, git-ignored)
@@ -93,6 +93,11 @@ Settings via environment variables:
 | `RESONATE_MAX_SONGS` | `300000` | how many Genius songs to keep (most viewed); `0` = all |
 | `RESONATE_GENIUS_EXCLUDE_TAGS` | `misc` | comma-separated Genius tags to skip |
 | `RESONATE_MAP_POINTS` | `25000` | songs shown on the Universe map (most viewed); clusters still cover all |
+| `RESONATE_ITUNES_COUNTRY` | `IN` | iTunes storefront searched first; `US` is tried next when it has no confident match |
+| `RESONATE_ITUNES_RPM` | `20` | iTunes requests per minute (Apple allows roughly 20 per IP) |
+| `RESONATE_ITUNES_BURST` | `3` | requests allowed back to back before the per-minute spacing applies |
+| `RESONATE_PREFETCH` | `0` | `1` starts a background job that slowly fills the media cache (see below) |
+| `RESONATE_PREFETCH_INTERVAL` | `9` | seconds between prefetched songs, at least |
 | `RESONATE_DEEZER_RPS` | `8` | max Deezer API requests per second (Deezer allows ~10) |
 | `RESONATE_TSNE_MAX` | `12000` | t-SNE runs on a sample this size; the remaining songs are placed beside their nearest sampled neighbours |
 | `RESONATE_CLUSTERS` | `8` | KMeans k |
@@ -113,7 +118,7 @@ Settings via environment variables:
 | POST | `/mood` `{ "query": "sad rainy night songs" }` | `query_terms` (expanded), `results[]` with `matched_keywords` |
 | GET | `/compare?song_id=` | `tfidf_results`, `embedding_results`, `overlap`, `metrics` |
 | GET | `/clusters` | `points[{id,x,y,cluster,title,artist}]` (most-viewed songs), `clusters[{id,label,terms,size}]` |
-| GET | `/track/{id}/media?preview=true` | Deezer `{preview_url, cover_small, cover_medium, cover_xl, deezer_url}`; all null if no confident match. `preview=false` returns covers only, without refreshing the expiring preview URL |
+| GET | `/track/{id}/media?preview=true&refresh=false` | `{preview_url, cover_small, cover_medium, cover_xl, deezer_url, apple_music_url, source, retry_after}`; `source` is `"itunes"`, `"deezer"` or null (no confident match: every media field null). `retry_after` (seconds) is set when the lookup was rate-limited or a provider was unreachable: nothing was decided, so ask again. `preview=false` (covers) never queues long and skips refreshing Deezer's expiring preview URLs; `refresh=true` re-matches a song whose preview failed to load |
 
 Every song also carries `views` (Genius page views, 0 if unknown). Search ranks matches by quality (exact title, title prefix, artist), then by views; every word of a multi-word query must match the title or artist (`adele hello`).
 
@@ -129,9 +134,16 @@ Interactive docs: http://localhost:8000/docs
 - **Universe:** LSA(100) → KMeans for cluster labels, t-SNE (on a sample of up to `RESONATE_TSNE_MAX` songs, others placed by nearest neighbours) for 2D coordinates; labels are each centroid's top TF-IDF terms. `/clusters` is served gzipped.
 - **Scale:** TF-IDF is a sparse float32 matrix. Embeddings are stored as float16 and searched through a FAISS HNSW index (`faiss-cpu`, falling back to exact search without it). Mood search scores the union of the best TF-IDF and embedding candidates.
 
-### Previews and artwork (Deezer)
+### Previews and artwork (iTunes, then Deezer)
 
-`backend/app/media.py` matches each song once through Deezer's public search API: no key needed, artist and title similarity validated. It stores the match (track id, covers, link) in `backend/cache/media.sqlite`. Preview URLs are signed and expire, so they are never stored on disk; they are fetched fresh when someone presses play. Requests are throttled, and failures, quota errors or a country Deezer doesn't serve degrade to null fields without caching a negative. **Deezer is not available everywhere** (e.g. India): from such a country every lookup returns nulls and the UI keeps its generated covers with play disabled, so deploy the API in a supported region.
+`backend/app/media.py` matches each song once through a chain of public, key-less APIs: the iTunes Search API in `RESONATE_ITUNES_COUNTRY` (default `IN`), then the US storefront, then Deezer. Every provider's candidates go through the same artist + title similarity check (plus a penalty for live/remix/acoustic versions that weren't asked for), so a wrong song is never played; a match without a preview keeps looking further down the chain and is kept for covers only if nothing better turns up.
+
+- **Cache:** matches go into `backend/cache/media.sqlite` (table `media_v2`), keyed by normalised artist + title. iTunes preview URLs are stable, so they are stored; Deezer's are signed and expire, so those are fetched fresh when someone presses play. "No confident match" is cached for 24 hours, matches for 30 days.
+- **Rate limit:** iTunes allows roughly 20 requests a minute per IP. All iTunes calls share one limiter (a burst of 3, then one every 3 s). A request that would wait too long (4 s for a cover, 15 s after pressing play) isn't sent: the response has `retry_after` and nothing is cached. HTTP 403/429 triggers an exponential cool-down (30 s, 60 s … 10 min). Concurrent lookups of the same song share one upstream request.
+- **Frontend:** covers are requested only for cards near the screen, at most 3 at a time (a play click skips the queue), and cards retry by themselves after `retry_after`. The generated cover shows immediately and the real one crossfades in. Previews are AAC (`.m4a`) from iTunes and MP3 from Deezer; tested playing in Chrome, Edge and Firefox. Without a playable preview the button says "Preview unavailable" with the reason (no match, unsupported format, failed to load, busy), and pressing it opens the player bar with links to listen elsewhere.
+- **Cold page cost:** a Discover page (seed + 10 results) needs 11–22 iTunes calls the first time, so on a fresh cache its covers fill in over roughly 25–40 s; after that they come from SQLite in milliseconds. Deezer is not available in every country (e.g. India); there it is skipped automatically.
+- **Prefetch (optional):** with `RESONATE_PREFETCH=1` the API fills the cache in the background: first the Discover featured picks, then the top results for ~50 common searches, then the Universe map songs. It only sends a lookup while the iTunes limiter is idle, so visitors keep their full burst, and at most one song every `RESONATE_PREFETCH_INTERVAL` seconds (about 7 a minute). Cached songs are skipped, and it backs off when a lookup comes back busy. At that pace the 25k map songs take a couple of days, and a restart picks up where it left off because the cache persists.
+- **Coverage check:** `python -m scripts.media_coverage` (from `backend/`) runs a fixed random sample (`--n 500 --seed 42`) through the same chain and cache, with a progress bar and ETA. It reports the share of songs with a cover and with a playable preview (each URL is downloaded to confirm), split by provider, with 95% Wilson confidence intervals. Misses go to `cache/media_coverage_misses.csv` with a reason: `no_result`, `low_similarity` (plus the closest candidate and its scores), `no_preview`, `load_failed` or `error`. `--recheck-misses` asks the providers again for cached misses, for use after a matcher change. Stop the API while it runs: the two processes would otherwise share Apple's limit without coordinating.
 
 ## Frontend notes
 
@@ -139,7 +151,7 @@ Interactive docs: http://localhost:8000/docs
 - **Motion:** Framer Motion for UI and shared-layout transitions (card → detail), GSAP ScrollTrigger for the pinned horizontal "How it works", Lenis for smooth scroll (wired into GSAP's ticker). Hover effects (cursor, magnetic buttons, tilt) only switch on for fine pointers.
 - **Reduced motion:** Lenis, parallax, pinning, the canvas animation (one static frame) and tilt are disabled; reveals become fades.
 - **Performance:** the hero canvas and the d3 universe are lazy-loaded client-only, pause offscreen, cap DPR and animate only transform and opacity.
-- **Cover art:** real album covers from Deezer fade in over a generated cover. The generated one stays when there's no match: valence → hue, energy → saturation and ring count, danceability → secondary hue, tempo → noise frequency, acousticness → blur.
+- **Cover art:** real album covers (iTunes or Deezer) crossfade in over a generated cover. The generated one stays when there's no match: valence → hue, energy → saturation and ring count, danceability → secondary hue, tempo → noise frequency, acousticness → blur.
 - **Playback:** one global `<audio>` element (`lib/player.ts`), so only one preview plays at a time. Play buttons show a 30 s progress ring, the mini-player bar persists across pages, and the logo's equalizer speeds up while audio plays.
 - **Accessibility:** skip link, ARIA combobox for search, Radix slider, focus-trapped detail dialog, keyboard zoom and pan on the universe map (`+` `-` `0` and arrow keys), violet focus rings.
 

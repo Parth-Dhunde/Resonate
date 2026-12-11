@@ -1,18 +1,35 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { fetchMedia } from "./media";
+import { canPlayPreview, fetchMedia } from "./media";
 
 /**
  * One global audio player: a single <audio> element, so starting a track stops any other.
  * Two subscription channels: `state` (track/status, changes rarely) and `progress` (per frame
  * while playing), so only progress rings / bars re-render at 60fps.
  */
-export type PlayerTrack = { id: number; title: string; artist: string; cover: string | null; deezerUrl: string | null };
+export type PlayerTrack = {
+  id: number;
+  title: string;
+  artist: string;
+  cover: string | null;
+  /** Where the preview comes from, for attribution: the matched track's page. */
+  sourceUrl?: string | null;
+  source?: "itunes" | "deezer" | null;
+};
 export type PlayerStatus = "idle" | "loading" | "playing" | "paused" | "unavailable";
-type State = { track: PlayerTrack | null; status: PlayerStatus };
+/** Why there is no preview: no confident match, a codec this browser lacks, a failed load, or the lookup is rate-limited. */
+export type UnavailableReason = "none" | "unsupported" | "error" | "busy";
+type State = { track: PlayerTrack | null; status: PlayerStatus; reason: UnavailableReason | null };
 
-let state: State = { track: null, status: "idle" };
+export const UNAVAILABLE_TEXT: Record<UnavailableReason, string> = {
+  none: "No 30-second preview found for this song",
+  unsupported: "This browser can't play the preview's audio format (AAC)",
+  error: "The preview failed to load",
+  busy: "Previews are busy right now. Try again in a moment",
+};
+
+let state: State = { track: null, status: "idle", reason: null };
 let progress = 0; // 0..1 of the 30 s preview
 let audio: HTMLAudioElement | null = null;
 let raf = 0;
@@ -24,7 +41,7 @@ const progressSubs = new Set<() => void>();
 const emit = (subs: Set<() => void>) => subs.forEach((l) => l());
 
 function setState(next: Partial<State>) {
-  state = { ...state, ...next };
+  state = { ...state, reason: null, ...next };
   emit(stateSubs);
 }
 
@@ -63,25 +80,34 @@ function el(): HTMLAudioElement {
   });
   audio.addEventListener("error", () => {
     stopTicking();
-    // Most likely an expired preview URL: fetch a fresh one once, then give up.
+    if (!audio?.getAttribute("src")) return; // close() clears the source, which fires an error: not a failure
+    // Most likely an expired or moved preview URL: re-match once, then give up.
     if (state.track && !retried) {
       retried = true;
       void start(state.track, true);
-    } else setState({ status: "unavailable" });
+    } else setState({ status: "unavailable", reason: "error" });
   });
   return audio;
 }
 
 async function start(track: PlayerTrack, force = false) {
   const my = ++token;
+  if (!force) retried = false;
   const a = el();
   a.pause();
   setProgress(0);
   setState({ track, status: "loading" });
   const media = await fetchMedia(track.id, { force });
   if (my !== token) return; // a newer click won
-  if (!media?.preview_url) return setState({ status: "unavailable" });
-  setState({ track: { ...track, cover: media.cover_medium ?? track.cover, deezerUrl: media.deezer_url } });
+  const withMedia = {
+    ...track,
+    cover: media.cover_medium ?? track.cover,
+    source: media.source,
+    sourceUrl: media.apple_music_url ?? media.deezer_url,
+  };
+  if (!media.preview_url) return setState({ track: withMedia, status: "unavailable", reason: media.retry_after != null ? "busy" : "none" });
+  if (!canPlayPreview(media)) return setState({ track: withMedia, status: "unavailable", reason: "unsupported" });
+  setState({ track: withMedia });
   a.src = media.preview_url;
   setMediaSession(track, media.cover_xl);
   try {
@@ -96,7 +122,7 @@ function setMediaSession(track: PlayerTrack, artwork: string | null) {
   navigator.mediaSession.metadata = new MediaMetadata({
     title: track.title,
     artist: track.artist,
-    artwork: artwork ? [{ src: artwork, sizes: "1000x1000", type: "image/jpeg" }] : [],
+    artwork: artwork ? [{ src: artwork, sizes: "1000x1000" }] : [],
   });
   navigator.mediaSession.setActionHandler("play", () => player.resume());
   navigator.mediaSession.setActionHandler("pause", () => player.pause());
@@ -110,6 +136,14 @@ export const player = {
       return player.resume();
     }
     void start(track);
+  },
+  /** Open the bar for a song that has no playable preview, explaining why (with other ways to listen). */
+  showUnavailable(track: PlayerTrack, reason: UnavailableReason) {
+    token++;
+    stopTicking();
+    audio?.pause();
+    setProgress(0);
+    setState({ track, status: "unavailable", reason });
   },
   pause() {
     token++; // cancels a pending start
@@ -148,7 +182,7 @@ const subscribe = (subs: Set<() => void>) => (l: () => void) => {
 };
 const subscribeState = subscribe(stateSubs);
 const subscribeProgress = subscribe(progressSubs);
-const IDLE: State = { track: null, status: "idle" };
+const IDLE: State = { track: null, status: "idle", reason: null };
 
 export function usePlayer(): State {
   return useSyncExternalStore(subscribeState, () => state, () => IDLE);

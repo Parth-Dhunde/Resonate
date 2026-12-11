@@ -11,7 +11,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from .engine import CACHE_DIR, engine
-from .media import DeezerMedia
+from .media import MediaService
+from .prefetch import ENABLED as PREFETCH_ENABLED, Prefetcher
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
 
@@ -19,7 +20,12 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(messa
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     engine.load()
+    prefetcher = Prefetcher(engine, media) if PREFETCH_ENABLED else None
+    if prefetcher:
+        prefetcher.start()
     yield
+    if prefetcher:
+        prefetcher.stop()
 
 
 app = FastAPI(title="Resonate API", version="1.0.0", lifespan=lifespan)
@@ -74,17 +80,19 @@ def compare(song_id: int, n: int = Query(10, ge=1, le=30)):
 _clusters_json: bytes | None = None
 
 
-media = DeezerMedia(CACHE_DIR / "media.sqlite")
+media = MediaService(CACHE_DIR / "media.sqlite")
 
 
 @app.get("/track/{song_id}/media")
-def track_media(song_id: int, preview: bool = True):
-    """Deezer album art + a fresh 30 s preview URL; all fields null when there is no confident match.
+def track_media(song_id: int, preview: bool = True, refresh: bool = False):
+    """Album art + a 30 s preview (iTunes, then Deezer); all fields null when there is no confident match.
 
-    ``preview=false`` is for displaying covers: it skips refreshing the (expiring) preview URL.
+    ``preview=false`` is for displaying covers: it never waits long for the rate limiter and skips
+    refreshing Deezer's expiring preview URLs. ``refresh=true`` re-matches a song whose preview failed.
+    ``retry_after`` (seconds) is set when a provider was busy or unreachable: ask again after it.
     """
     s = engine.song(_check(song_id))
-    return media.lookup(s["title"], s["artist"], with_preview=preview)
+    return media.lookup(s["title"], s["artist"], with_preview=preview, refresh=refresh)
 
 
 @app.get("/clusters")

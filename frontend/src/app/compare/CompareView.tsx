@@ -71,7 +71,7 @@ function Metrics({ m, color, genreKnown }: { m: MethodMetrics; color: string; ge
     ["response", `${m.response_ms.toFixed(1)}ms`],
   ];
   return (
-    <dl className="grid grid-cols-3 gap-2">
+    <dl className="grid grid-cols-3 gap-2 [&>*]:min-w-0">
       {items.map(([k, v]) => (
         <div key={k} className="rounded-xl border border-line bg-ink-1 p-3">
           <dt className="font-mono text-[10px] uppercase tracking-widest text-fg-3">{k}</dt>
@@ -189,7 +189,7 @@ export function CompareView() {
             </div>
           </div>
 
-          <div ref={wrap} className="relative grid gap-10 lg:grid-cols-[1fr_120px_1fr] lg:gap-0">
+          <div ref={wrap} className="relative grid gap-10 lg:grid-cols-[1fr_120px_1fr] lg:gap-0 [&>*]:min-w-0">
             <section aria-labelledby="col-tfidf">
               <div className="mb-4 flex items-baseline justify-between">
                 <h3 id="col-tfidf" className="font-display text-2xl font-bold tracking-tight">

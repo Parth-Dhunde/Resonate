@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useMemo, useState } from "react";
+import { useInView } from "framer-motion";
+import { useId, useMemo, useRef, useState, type Ref } from "react";
 import type { Song } from "@/lib/api";
 import { useMedia } from "@/lib/media";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function CoverArt({
   rounded = "rounded-xl",
   src,
   sizes = "96px",
+  rootRef,
 }: {
   song: Pick<Song, "id" | "audio_norm">;
   className?: string;
@@ -36,6 +38,7 @@ export function CoverArt({
   /** Real album cover. Fades in over the generated art once loaded; the generated art stays on failure. */
   src?: string | null;
   sizes?: string;
+  rootRef?: Ref<HTMLDivElement>;
 }) {
   const uid = useId().replace(/:/g, "");
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function CoverArt({
   }, [song.id, norm, known]);
 
   return (
-    <div className={cn("relative overflow-hidden", rounded, className)} aria-hidden>
+    <div ref={rootRef} className={cn("relative overflow-hidden", rounded, className)} aria-hidden>
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="h-full w-full">
         <defs>
           <linearGradient id={`bg${uid}`} gradientTransform={`rotate(${art.rot} .5 .5)`}>
@@ -103,20 +106,25 @@ export function CoverArt({
           sizes={sizes}
           onLoad={() => setLoaded(src)}
           onError={() => setFailed(src)}
-          className={cn("object-cover transition-opacity duration-500", loaded === src ? "opacity-100" : "opacity-0")}
+          className={cn("object-cover transition-opacity duration-700 ease-out", loaded === src ? "opacity-100" : "opacity-0")}
         />
       )}
     </div>
   );
 }
 
-/** CoverArt that fetches the song's real album cover (Deezer) and falls back to the generated art. */
+/**
+ * CoverArt plus the song's real album cover (iTunes / Deezer), fetched only once the cover is near
+ * the viewport. The generated art shows immediately and the real one crossfades in over it.
+ */
 export function SongArt({
   song,
   size = "medium",
   ...rest
-}: Omit<React.ComponentProps<typeof CoverArt>, "src"> & { size?: "small" | "medium" | "xl" }) {
-  const media = useMedia(song.id);
+}: Omit<React.ComponentProps<typeof CoverArt>, "src" | "rootRef"> & { size?: "small" | "medium" | "xl" }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useInView(ref, { once: true, margin: "200px" });
+  const media = useMedia(song.id, visible);
   const src = media ? (size === "xl" ? media.cover_xl : size === "small" ? media.cover_small : media.cover_medium) : null;
-  return <CoverArt song={song} src={src} {...rest} />;
+  return <CoverArt song={song} src={src} rootRef={ref} {...rest} />;
 }

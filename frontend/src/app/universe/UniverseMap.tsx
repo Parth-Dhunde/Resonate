@@ -392,7 +392,7 @@ export default function UniverseMap() {
                   >
                     Find similar songs
                   </Link>
-                  <ListenLinks title={selected.title} artist={selected.artist} compact className="mt-4" />
+                  <ListenLinks title={selected.title} artist={selected.artist} songId={selected.id} compact className="mt-4" />
                 </>
               )}
             </motion.div>
