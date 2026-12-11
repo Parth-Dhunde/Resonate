@@ -1,0 +1,13 @@
+# frontend
+frontend/node_modules/
+frontend/.next/
+frontend/.env*.local
+frontend/next-env.d.ts
+*.tsbuildinfo
+
+# backend
+backend/.venv/
+backend/cache/
+backend/data/*.csv
+__pycache__/
+*.pyc

@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: #0b0d10;
+  color: #f5f7fa;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+body {
+  @apply bg-ink font-sans text-fg antialiased;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(124, 92, 255, 0.45);
+  color: #fff;
+}
+
+/* Visible, on-brand focus rings everywhere */
+:focus-visible {
+  outline: 2px solid #7c5cff;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* Hide the native cursor only when the custom one is active (fine pointers) */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+
+@layer components {
+  .glass {
+    @apply border border-line bg-ink-1/60 backdrop-blur-xl;
+  }
+  .surface {
+    @apply border border-line bg-ink-1;
+  }
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.2em] text-fg-2;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-ink-2 px-3 py-1 font-mono text-xs text-fg-2;
+  }
+  .chip-glow {
+    @apply border-violet/40 bg-violet/10 text-fg shadow-[0_0_18px_-4px_rgba(124,92,255,0.6)];
+  }
+  .text-sweep {
+    background: linear-gradient(90deg, #f5f7fa 0%, #9b83ff 25%, #7c5cff 45%, #22d3ee 60%, #f5f7fa 80%, #f5f7fa 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    @apply animate-sweep;
+  }
+  .container-x {
+    @apply mx-auto w-full max-w-[1400px] px-5 md:px-10;
+  }
+}
+
+/* Shimmer skeleton */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(245, 247, 250, 0.05), transparent);
+  animation: shimmer 1.6s infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Range input reset (fallbacks) */
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.2s !important;
+  }
+}
