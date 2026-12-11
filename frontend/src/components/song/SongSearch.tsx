@@ -5,7 +5,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, type Song } from "@/lib/api";
 import { useDebounced } from "@/lib/hooks";
-import { cn } from "@/lib/utils";
+import { cn, hasGenre } from "@/lib/utils";
 import { CoverArt } from "./CoverArt";
 
 /**
@@ -154,6 +154,7 @@ export function SongSearch({
       <AnimatePresence>
         {showList && (
           <motion.ul
+            key="results"
             id={listId}
             role="listbox"
             aria-label="Song suggestions"
@@ -188,7 +189,11 @@ export function SongSearch({
                     <span className="block truncate text-sm font-medium text-fg">{s.title}</span>
                     <span className="block truncate text-xs text-fg-2">{s.artist}</span>
                   </span>
-                  <span className="chip shrink-0 !px-2 !py-0.5 text-[10px]">{s.genre}</span>
+                  {hasGenre(s.genre) ? (
+                    <span className="chip shrink-0 !px-2 !py-0.5 text-[10px]">{s.genre}</span>
+                  ) : (
+                    !s.has_audio && <span className="chip shrink-0 !px-2 !py-0.5 text-[10px] text-fg-3">lyrics only</span>
+                  )}
                 </li>
               ))
             )}

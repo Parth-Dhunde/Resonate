@@ -4,6 +4,7 @@
 
 :root {
   color-scheme: dark;
+  --player-h: 0px; /* height of the mini-player bar, set while it is open */
 }
 
 html {
@@ -27,6 +28,73 @@ html.lenis body {
 body {
   @apply bg-ink font-sans text-fg antialiased;
   overflow-x: hidden;
+  padding-bottom: var(--player-h);
+}
+
+/* Logo equalizer bars (components/brand/Logo.tsx) */
+.logo-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-eq="idle"] .logo-bar {
+    animation: logo-eq-idle 2s ease-in-out infinite;
+  }
+  [data-eq="busy"] .logo-bar {
+    animation: logo-eq-busy 0.55s ease-in-out infinite;
+  }
+}
+@keyframes logo-eq-idle {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.72);
+  }
+}
+@keyframes logo-eq-busy {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  33% {
+    transform: scaleY(0.35);
+  }
+  66% {
+    transform: scaleY(1.1);
+  }
+}
+
+/* Mini-player seek bar: thin track, filled to --p, thumb on hover/focus */
+.player-seek {
+  background: linear-gradient(to right, #7c5cff var(--p, 0%), rgba(245, 247, 250, 0.12) var(--p, 0%));
+}
+.player-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 12px;
+  width: 12px;
+  border-radius: 9999px;
+  background: #f5f7fa;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.player-seek::-moz-range-thumb {
+  height: 12px;
+  width: 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: #f5f7fa;
+  opacity: 0;
+}
+/* Separate rules: a browser drops a whole selector list if it doesn't know one vendor pseudo-element. */
+.player-seek:hover::-webkit-slider-thumb,
+.player-seek:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.player-seek:hover::-moz-range-thumb,
+.player-seek:focus-visible::-moz-range-thumb {
+  opacity: 1;
 }
 
 ::selection {

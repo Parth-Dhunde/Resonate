@@ -10,8 +10,12 @@ export interface Song {
   title: string;
   artist: string;
   genre: string;
+  /** Genius page views (0 when unknown). Used for popularity ranking. */
+  views: number;
   cluster: number;
   keywords: string[];
+  /** False when no Spotify audio features matched this song: audio_features / audio_norm are then all 0. */
+  has_audio: boolean;
   audio_features: AudioFeatures;
   /** Min-max scaled 0..1 versions of audio_features (used for radar + cover art). */
   audio_norm: AudioFeatures;
@@ -23,6 +27,8 @@ export interface SharedKeyword {
 }
 
 export interface Recommendation extends Song {
+  /** Here: true only when both the seed and this song have audio features. False → scored on lyrics alone. */
+  has_audio: boolean;
   lyric_score: number;
   audio_score: number;
   hybrid_score: number;
@@ -90,14 +96,31 @@ export interface ClustersResponse {
   clusters: ClusterInfo[];
 }
 
+/** Deezer match for a song. Every field is null when there is no confident match or Deezer is unreachable. */
+export interface Media {
+  /** 30-second MP3. Signed and short-lived: refetch before playing if it is more than a few minutes old. */
+  preview_url: string | null;
+  cover_small: string | null;
+  cover_medium: string | null;
+  cover_xl: string | null;
+  deezer_url: string | null;
+}
+
 export interface Health {
   status: string;
   songs: number;
+  songs_with_audio: number;
+  lyrics_only: number;
+  audio_match_pct: number;
   vocabulary: number;
   clusters: number;
   source: "kaggle" | "demo";
   embedding_method: string;
 }
+
+/** Hybrid score, same rule as the API: lyrics alone unless both songs have audio features. */
+export const hybridScore = (r: Pick<Recommendation, "has_audio" | "lyric_score" | "audio_score">, w: number) =>
+  r.has_audio ? w * r.lyric_score + (1 - w) * r.audio_score : r.lyric_score;
 
 export class ApiError extends Error {
   constructor(message: string, public status?: number) {
@@ -142,4 +165,6 @@ export const api = {
   mood: (query: string, n = 12) => request<MoodResponse>("/mood", { method: "POST", body: JSON.stringify({ query, n }) }),
   compare: (songId: number) => request<CompareResponse>(`/compare?song_id=${songId}`),
   clusters: () => request<ClustersResponse>("/clusters"),
+  /** preview=false: covers only (cheap). Use preview=true right before playing. */
+  media: (songId: number, preview = true) => request<Media>(`/track/${songId}/media?preview=${preview}`, { track: false }),
 };

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Maximize2 } from "lucide-react";
@@ -6,8 +6,9 @@ import { useId, useState } from "react";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { MiniBar, ScoreRing } from "@/components/ui/ScoreRing";
 import type { AudioFeatures, Recommendation } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { CoverArt } from "./CoverArt";
+import { cn, hasGenre } from "@/lib/utils";
+import { PlayButton } from "@/components/player/PlayButton";
+import { SongArt } from "./CoverArt";
 import { RadarChart } from "./RadarChart";
 
 export function KeywordChips({ terms, glow = true, className }: { terms: { term: string; weight?: number }[]; glow?: boolean; className?: string }) {
@@ -54,23 +55,26 @@ export function SongCard({
   return (
     <TiltCard max={4} className="surface group rounded-2xl">
       <div className="flex gap-4 p-4 md:gap-5 md:p-5">
+        <div className="relative shrink-0">
         <button
           type="button"
           onClick={onOpen}
           aria-label={`Open details for ${song.title} by ${song.artist}`}
-          className="relative shrink-0 rounded-xl"
+          className="relative block rounded-xl"
         >
           {active ? (
             <div className="h-20 w-20 rounded-xl bg-ink-2 md:h-24 md:w-24" />
           ) : (
             <motion.div layoutId={reduce ? undefined : `cover-${song.id}`} className="h-20 w-20 md:h-24 md:w-24">
-              <CoverArt song={song} className="h-full w-full" />
+              <SongArt song={song} className="h-full w-full" />
             </motion.div>
           )}
           <span className="absolute left-1.5 top-1.5 rounded-md bg-ink/70 px-1.5 font-mono text-[10px] backdrop-blur">
             {String(rank).padStart(2, "0")}
           </span>
         </button>
+        <PlayButton song={song} size={34} className="absolute -bottom-2 -right-2" />
+        </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
@@ -79,13 +83,16 @@ export function SongCard({
                 {song.title}
               </motion.h3>
               <p className="truncate text-sm text-fg-2">{song.artist}</p>
-              <span className="chip mt-2 !py-0.5 text-[10px]">{song.genre}</span>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {hasGenre(song.genre) && <span className="chip !py-0.5 text-[10px]">{song.genre}</span>}
+                {!song.has_audio && <span className="chip !py-0.5 text-[10px]" title="No audio features for this pair: scored on lyrics alone">Lyrics only</span>}
+              </div>
             </div>
             <ScoreRing value={score} size={56} />
           </div>
           <div className="mt-4 space-y-2">
             <MiniBar label="lyric" value={song.lyric_score} color="#9B83FF" />
-            <MiniBar label="audio" value={song.audio_score} color="#22D3EE" />
+            {song.has_audio && <MiniBar label="audio" value={song.audio_score} color="#22D3EE" />}
           </div>
         </div>
       </div>
@@ -113,6 +120,7 @@ export function SongCard({
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
+            key="why-panel"
             id={panelId}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
@@ -120,12 +128,12 @@ export function SongCard({
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="grid gap-6 border-t border-line p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div className={cn("grid gap-6 border-t border-line p-5", song.has_audio && "sm:grid-cols-[1fr_auto] sm:items-center")}>
               <div>
                 <p className="eyebrow mb-3">Top shared TF-IDF terms</p>
                 <KeywordChips terms={song.shared_keywords} />
               </div>
-              {seedFeatures && <RadarChart seed={seedFeatures} match={song.audio_norm} size={180} />}
+              {seedFeatures && song.has_audio && <RadarChart seed={seedFeatures} match={song.audio_norm} size={180} />}
             </div>
           </motion.div>
         )}

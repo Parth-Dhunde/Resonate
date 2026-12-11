@@ -7,6 +7,9 @@ export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 export const CLUSTER_COLORS = ["#7C5CFF", "#22D3EE", "#F472B6", "#FACC15", "#34D399", "#FB923C", "#60A5FA", "#C084FC"];
 export const clusterColor = (c: number) => CLUSTER_COLORS[c % CLUSTER_COLORS.length];
 
+/** Songs without a Spotify audio match have no genre; the API reports it as "unknown". */
+export const hasGenre = (genre: string) => !!genre && genre !== "unknown";
+
 export const pct = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 
 /**

@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from .engine import engine
+from .engine import CACHE_DIR, engine
+from .media import DeezerMedia
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
 
@@ -23,6 +26,8 @@ app = FastAPI(title="Resonate API", version="1.0.0", lifespan=lifespan)
 
 origins = os.getenv("RESONATE_CORS_ORIGINS", "*").split(",")
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+# /clusters carries every song (several MB of JSON); gzip shrinks it ~6x.
+app.add_middleware(GZipMiddleware, minimum_size=4096)
 
 
 def _check(song_id: int) -> int:
@@ -66,6 +71,26 @@ def compare(song_id: int, n: int = Query(10, ge=1, le=30)):
     return engine.compare(_check(song_id), n)
 
 
+_clusters_json: bytes | None = None
+
+
+media = DeezerMedia(CACHE_DIR / "media.sqlite")
+
+
+@app.get("/track/{song_id}/media")
+def track_media(song_id: int, preview: bool = True):
+    """Deezer album art + a fresh 30 s preview URL; all fields null when there is no confident match.
+
+    ``preview=false`` is for displaying covers: it skips refreshing the (expiring) preview URL.
+    """
+    s = engine.song(_check(song_id))
+    return media.lookup(s["title"], s["artist"], with_preview=preview)
+
+
 @app.get("/clusters")
 def clusters():
-    return engine.clusters()
+    # The map payload never changes while the process runs, so serialise it once.
+    global _clusters_json
+    if _clusters_json is None:
+        _clusters_json = json.dumps(engine.clusters(), separators=(",", ":")).encode()
+    return Response(content=_clusters_json, media_type="application/json")

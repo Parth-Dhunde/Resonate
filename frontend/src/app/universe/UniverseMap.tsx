@@ -5,10 +5,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Crosshair, Eye, EyeOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CoverArt } from "@/components/song/CoverArt";
+import { ListenLinks } from "@/components/player/ListenLinks";
+import { PlayButton } from "@/components/player/PlayButton";
+import { SongArt } from "@/components/song/CoverArt";
 import { EqLoader, ErrorState } from "@/components/ui/States";
 import { api, type ClusterPoint, type ClustersResponse, type Song } from "@/lib/api";
-import { clusterColor, cn } from "@/lib/utils";
+import { clusterColor, cn, hasGenre } from "@/lib/utils";
 
 type P = ClusterPoint & { px: number; py: number };
 
@@ -281,7 +283,15 @@ export default function UniverseMap() {
             >
               <p className="text-sm font-semibold">{hover.p.title}</p>
               <p className="text-xs text-fg-2">
-                {hover.p.artist} · <span className="font-mono" style={{ color: clusterColor(hover.p.cluster) }}>{hover.p.genre}</span>
+                {hover.p.artist}
+                {hasGenre(hover.p.genre) && (
+                  <>
+                    {" · "}
+                    <span className="font-mono" style={{ color: clusterColor(hover.p.cluster) }}>
+                      {hover.p.genre}
+                    </span>
+                  </>
+                )}
               </p>
             </motion.div>
           )}
@@ -360,10 +370,14 @@ export default function UniverseMap() {
                   >
                     <X size={14} />
                   </button>
-                  <CoverArt song={selected} className="aspect-[2/1] w-full" />
+                  <div className="relative">
+                    <SongArt song={selected} size="xl" sizes="360px" className="aspect-[2/1] w-full" />
+                    <PlayButton song={selected} size={44} className="absolute bottom-3 right-3" />
+                  </div>
                   <h2 className="mt-4 font-display text-2xl font-bold tracking-tight">{selected.title}</h2>
                   <p className="text-sm text-fg-2">
-                    {selected.artist} · {selected.genre}
+                    {selected.artist}
+                    {hasGenre(selected.genre) && ` · ${selected.genre}`}
                   </p>
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {selected.keywords.slice(0, 6).map((k) => (
@@ -378,6 +392,7 @@ export default function UniverseMap() {
                   >
                     Find similar songs
                   </Link>
+                  <ListenLinks title={selected.title} artist={selected.artist} compact className="mt-4" />
                 </>
               )}
             </motion.div>

@@ -7,12 +7,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { useBusy } from "@/lib/activity";
+import { useIsPlaying } from "@/lib/player";
 import { NAV_LINKS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 
 export function Nav() {
   const busy = useBusy();
+  const playing = useIsPlaying(); // the logo's equalizer dances while a preview plays
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -47,7 +49,7 @@ export function Nav() {
       >
         <nav aria-label="Primary" className="container-x flex h-16 items-center justify-between md:h-20">
           <Link href="/" aria-label="Resonate home" className="rounded-lg">
-            <Logo busy={busy} />
+            <Logo busy={busy || playing} />
           </Link>
           <ul className="hidden items-center gap-1 lg:flex">
             {NAV_LINKS.map((l) => {
@@ -97,6 +99,7 @@ export function Nav() {
       <AnimatePresence>
         {open && (
           <motion.div
+            key="mobile-menu"
             id="mobile-menu"
             role="dialog"
             aria-modal="true"

@@ -9,7 +9,7 @@ import { CoverArt } from "@/components/song/CoverArt";
 import { SongSearch } from "@/components/song/SongSearch";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ui/States";
 import { api, type CompareResponse, type MethodMetrics, type ScoredSong } from "@/lib/api";
-import { cn, drawProps } from "@/lib/utils";
+import { cn, drawProps, hasGenre } from "@/lib/utils";
 
 type Line = { id: number; d: string };
 
@@ -50,7 +50,8 @@ function Row({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{s.title}</p>
         <p className="truncate text-xs text-fg-2">
-          {s.artist} · {s.genre}
+          {s.artist}
+          {hasGenre(s.genre) && ` · ${s.genre}`}
         </p>
       </div>
       {shared && (
@@ -63,9 +64,9 @@ function Row({
   );
 }
 
-function Metrics({ m, color }: { m: MethodMetrics; color: string }) {
+function Metrics({ m, color, genreKnown }: { m: MethodMetrics; color: string; genreKnown: boolean }) {
   const items = [
-    ["genre match", `${m.genre_match_pct}%`],
+    ["genre match", genreKnown ? `${m.genre_match_pct}%` : "n/a"],
     ["avg score", m.avg_score.toFixed(3)],
     ["response", `${m.response_ms.toFixed(1)}ms`],
   ];
@@ -83,7 +84,7 @@ function Metrics({ m, color }: { m: MethodMetrics; color: string }) {
   );
 }
 
-export function LabView() {
+export function CompareView() {
   const router = useRouter();
   const params = useSearchParams();
   const reduce = useReducedMotion();
@@ -157,7 +158,7 @@ export function LabView() {
           </p>
         </div>
         <div className="md:col-span-5">
-          <SongSearch size="md" onSelect={(s) => router.push(`/lab?song=${s.id}`, { scroll: false })} />
+          <SongSearch size="md" onSelect={(s) => router.push(`/compare?song=${s.id}`, { scroll: false })} />
         </div>
       </header>
 
@@ -177,7 +178,8 @@ export function LabView() {
               <p className="eyebrow">Seed</p>
               <h2 className="truncate font-display text-3xl font-bold tracking-tight">{data.seed.title}</h2>
               <p className="text-fg-2">
-                {data.seed.artist} · {data.seed.genre}
+                {data.seed.artist}
+                {hasGenre(data.seed.genre) && ` · ${data.seed.genre}`}
               </p>
             </div>
             <div className="text-left md:text-right">
@@ -194,7 +196,7 @@ export function LabView() {
                   TF-IDF <span className="text-fg-3">+ cosine</span>
                 </h3>
               </div>
-              <Metrics m={data.metrics.tfidf} color="#9B83FF" />
+              <Metrics m={data.metrics.tfidf} color="#9B83FF" genreKnown={hasGenre(data.seed.genre)} />
               <ol className="mt-6 space-y-2">
                 {data.tfidf_results.map((s, i) => (
                   <Row
@@ -233,7 +235,7 @@ export function LabView() {
                   Embeddings <span className="text-fg-3">{data.embedding_method === "lsa-fallback" ? "(LSA)" : "(MiniLM)"}</span>
                 </h3>
               </div>
-              <Metrics m={data.metrics.embedding} color="#22D3EE" />
+              <Metrics m={data.metrics.embedding} color="#22D3EE" genreKnown={hasGenre(data.seed.genre)} />
               <ol className="mt-6 space-y-2">
                 {data.embedding_results.map((s, i) => (
                   <Row

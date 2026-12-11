@@ -5,6 +5,9 @@ numpy>=1.26
 scipy>=1.11
 scikit-learn>=1.4
 joblib>=1.3
+# HNSW nearest-neighbour index for embedding search (falls back to exact search if missing)
+faiss-cpu>=1.8
+
 # Optional: real sentence-transformer embeddings (all-MiniLM-L6-v2).
 # Without it the engine falls back to LSA (TruncatedSVD) embeddings.
 # pip install -r requirements-embeddings.txt

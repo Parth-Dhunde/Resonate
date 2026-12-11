@@ -1,7 +1,9 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import Image from "next/image";
+import { useId, useMemo, useState } from "react";
 import type { Song } from "@/lib/api";
+import { useMedia } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 /** Deterministic PRNG so each song always gets the same cover. */
@@ -21,11 +23,31 @@ function rng(seed: number) {
  *  tempo → grain frequency of the noise texture
  *  acousticness → softness (blur) of shapes
  */
-export function CoverArt({ song, className, rounded = "rounded-xl" }: { song: Pick<Song, "id" | "audio_norm">; className?: string; rounded?: string }) {
+export function CoverArt({
+  song,
+  className,
+  rounded = "rounded-xl",
+  src,
+  sizes = "96px",
+}: {
+  song: Pick<Song, "id" | "audio_norm">;
+  className?: string;
+  rounded?: string;
+  /** Real album cover. Fades in over the generated art once loaded; the generated art stays on failure. */
+  src?: string | null;
+  sizes?: string;
+}) {
   const uid = useId().replace(/:/g, "");
-  const f = song.audio_norm;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const norm = song.audio_norm;
+  // Songs without audio features report all-zero values (a song's own data, unlike a recommendation's pair-level has_audio).
+  const known = Object.values(norm).some((v) => v > 0);
   const art = useMemo(() => {
     const r = rng(song.id + 1);
+    // No audio features: derive a stable palette from the id so covers still differ.
+    const p = rng(song.id * 7 + 3);
+    const f = known ? norm : { danceability: p(), energy: p(), valence: p(), acousticness: p(), tempo: p() };
     const hue = 250 + f.valence * 150; // 250 (indigo) → 400 ≡ 40 (amber)
     const sat = 35 + f.energy * 60;
     const light = 42 + f.energy * 14;
@@ -40,7 +62,7 @@ export function CoverArt({ song, className, rounded = "rounded-xl" }: { song: Pi
     }));
     const rings = Math.round(2 + f.energy * 4);
     return { hue, sat, light, hue2, freq, blur, blobs, rings, rot: r() * 360 };
-  }, [song.id, f]);
+  }, [song.id, norm, known]);
 
   return (
     <div className={cn("relative overflow-hidden", rounded, className)} aria-hidden>
@@ -71,6 +93,30 @@ export function CoverArt({ song, className, rounded = "rounded-xl" }: { song: Pi
         </g>
         <rect width="100" height="100" filter={`url(#n${uid})`} opacity={0.22} style={{ mixBlendMode: "overlay" }} />
       </svg>
+      {src && failed !== src && (
+        <Image
+          key={src}
+          src={src}
+          alt=""
+          fill
+          unoptimized
+          sizes={sizes}
+          onLoad={() => setLoaded(src)}
+          onError={() => setFailed(src)}
+          className={cn("object-cover transition-opacity duration-500", loaded === src ? "opacity-100" : "opacity-0")}
+        />
+      )}
     </div>
   );
+}
+
+/** CoverArt that fetches the song's real album cover (Deezer) and falls back to the generated art. */
+export function SongArt({
+  song,
+  size = "medium",
+  ...rest
+}: Omit<React.ComponentProps<typeof CoverArt>, "src"> & { size?: "small" | "medium" | "xl" }) {
+  const media = useMedia(song.id);
+  const src = media ? (size === "xl" ? media.cover_xl : size === "small" ? media.cover_small : media.cover_medium) : null;
+  return <CoverArt song={song} src={src} {...rest} />;
 }

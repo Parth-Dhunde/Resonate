@@ -5,13 +5,14 @@ import { Shuffle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SplitWords } from "@/components/motion/Reveal";
-import { CoverArt } from "@/components/song/CoverArt";
+import { PlayButton } from "@/components/player/PlayButton";
+import { SongArt } from "@/components/song/CoverArt";
 import { KeywordChips, SongCard } from "@/components/song/SongCard";
 import { SongDetail } from "@/components/song/SongDetail";
 import { SongSearch } from "@/components/song/SongSearch";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ui/States";
 import { WeightSlider } from "@/components/ui/WeightSlider";
-import { api, type RecommendResponse, type Recommendation, type Song } from "@/lib/api";
+import { api, hybridScore, type RecommendResponse, type Recommendation, type Song } from "@/lib/api";
 import { useDebounced } from "@/lib/hooks";
 
 export function DiscoverView() {
@@ -65,12 +66,12 @@ export function DiscoverView() {
   const ranked = useMemo(() => {
     if (!data) return [];
     return data.results
-      .map((r) => ({ r, score: w * r.lyric_score + (1 - w) * r.audio_score }))
+      .map((r) => ({ r, score: hybridScore(r, w) }))
       .sort((a, b) => b.score - a.score);
   }, [data, w]);
 
   const seed = data?.seed.id === seedId ? data.seed : null;
-  const detailScore = detail ? w * detail.lyric_score + (1 - w) * detail.audio_score : undefined;
+  const detailScore = detail ? hybridScore(detail, w) : undefined;
 
   return (
     <div className="container-x pb-32 pt-28 md:pt-36">
@@ -91,9 +92,10 @@ export function DiscoverView() {
           </h2>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {picks.map((s, i) => (
-              <motion.li key={s.id} initial={{ opacity: 0, y: reduce ? 0 : 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
+              <motion.li key={s.id} className="relative" initial={{ opacity: 0, y: reduce ? 0 : 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
+                <PlayButton song={s} size={44} className="absolute right-3 top-3 z-10" />
                 <button onClick={() => selectSeed(s.id)} className="group w-full rounded-2xl text-left">
-                  <CoverArt song={s} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.02]" rounded="rounded-2xl" />
+                  <SongArt song={s} sizes="(min-width: 640px) 25vw, 50vw" className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.02]" rounded="rounded-2xl" />
                   <span className="mt-3 block truncate font-display font-bold">{s.title}</span>
                   <span className="block truncate text-sm text-fg-2">{s.artist}</span>
                 </button>
@@ -110,14 +112,22 @@ export function DiscoverView() {
               {seed ? (
                 <motion.div key={seed.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="surface relative overflow-hidden rounded-2xl">
                   <div aria-hidden className="pointer-events-none absolute -inset-10 opacity-40 blur-[60px]">
-                    <CoverArt song={seed} className="h-full w-full" />
+                    <SongArt song={seed} className="h-full w-full" />
                   </div>
                   <div className="relative flex gap-4 p-5 lg:flex-col">
-                    <CoverArt song={seed} className="aspect-square w-24 shrink-0 lg:w-full" rounded="rounded-xl" />
+                    <div className="relative w-24 shrink-0 lg:w-full">
+                      <SongArt song={seed} size="xl" sizes="(min-width: 1024px) 400px, 96px" className="aspect-square w-full" rounded="rounded-xl" />
+                      <PlayButton song={seed} size={52} className="absolute -bottom-2 -right-2 lg:bottom-3 lg:right-3" />
+                    </div>
                     <div className="min-w-0">
                       <p className="eyebrow">Seed</p>
                       <h2 className="mt-1 truncate font-display text-2xl font-bold tracking-tight lg:text-3xl">{seed.title}</h2>
                       <p className="truncate text-fg-2">{seed.artist}</p>
+                      {!seed.has_audio && (
+                        <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-fg-3">
+                          No audio features · matched on lyrics only
+                        </p>
+                      )}
                       <KeywordChips terms={seed.keywords.slice(0, 6).map((term) => ({ term }))} glow={false} className="mt-4 hidden sm:flex" />
                     </div>
                   </div>
@@ -182,7 +192,7 @@ export function DiscoverView() {
 
       {/* mobile: slider docked to the bottom of the viewport */}
       {seedId != null && (
-        <div className="glass fixed inset-x-3 bottom-3 z-30 rounded-2xl p-4 lg:hidden">
+        <div className="glass fixed inset-x-3 z-30 rounded-2xl p-4 lg:hidden" style={{ bottom: "calc(var(--player-h) + 0.75rem)" }}>
           <WeightSlider value={w} onChange={setW} />
         </div>
       )}

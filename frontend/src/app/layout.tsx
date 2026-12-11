@@ -4,6 +4,7 @@ import { Cursor } from "@/components/layout/Cursor";
 import { Footer } from "@/components/layout/Footer";
 import { Grain } from "@/components/layout/Grain";
 import { Nav } from "@/components/layout/Nav";
+import { MiniPlayer } from "@/components/player/MiniPlayer";
 import { SmoothScroll } from "@/components/layout/SmoothScroll";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </main>
         <Footer />
+        <MiniPlayer />
         <Grain />
         <Cursor />
       </body>

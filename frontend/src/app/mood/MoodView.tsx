@@ -6,11 +6,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SplitWords } from "@/components/motion/Reveal";
 import { TiltCard } from "@/components/motion/TiltCard";
-import { CoverArt } from "@/components/song/CoverArt";
+import { PlayButton } from "@/components/player/PlayButton";
+import { SongArt } from "@/components/song/CoverArt";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ui/States";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import { api, type MoodResponse } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, hasGenre } from "@/lib/utils";
 
 const PROMPTS = [
   "sad rainy night songs",
@@ -176,14 +177,23 @@ export function MoodView() {
                   <motion.li key={s.id} variants={{ hidden: { opacity: 0, y: reduce ? 0 : 24 }, show: { opacity: 1, y: 0 } }}>
                     <TiltCard max={4} className="surface h-full rounded-2xl p-5">
                       <div className="flex gap-4">
-                        <CoverArt song={s} className="h-20 w-20 shrink-0" />
+                        <div className="relative h-20 w-20 shrink-0">
+                          <SongArt song={s} className="h-full w-full" />
+                          <PlayButton song={s} size={32} className="absolute -bottom-2 -right-2" />
+                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <span className="font-mono text-[10px] text-fg-3">{String(i + 1).padStart(2, "0")}</span>
                               <h3 className="truncate font-display text-lg font-bold tracking-tight">{s.title}</h3>
                               <p className="truncate text-sm text-fg-2">
-                                {s.artist} · <span className="font-mono text-xs">{s.genre}</span>
+                                {s.artist}
+                                {hasGenre(s.genre) && (
+                                  <>
+                                    {" · "}
+                                    <span className="font-mono text-xs">{s.genre}</span>
+                                  </>
+                                )}
                               </p>
                             </div>
                             <ScoreRing value={Math.min(1, s.score * 1.6)} size={52} label="Mood match" color="#F472B6" />

@@ -11,7 +11,9 @@ const EXTRAS = [
   },
   { k: "Shared keywords", v: "Top terms by tfidf_seed × tfidf_match. The words that both songs lean on hardest." },
   { k: "Mood queries", v: "Expanded with a small mood lexicon, then TF-IDF (65%) blended with sentence-embedding similarity (35%)." },
-  { k: "Universe", v: "LSA (TruncatedSVD) → KMeans for clusters, t-SNE for the 2D layout. Everything cached with joblib on first boot." },
+  { k: "Universe", v: "LSA (TruncatedSVD) → KMeans for clusters, t-SNE for the 2D layout. The map shows the most-played songs; clusters cover the whole catalogue." },
+  { k: "Search at scale", v: "Embeddings are searched through an HNSW nearest-neighbour index, so lookups stay fast across hundreds of thousands of songs." },
+  { k: "Previews", v: "Album art and 30-second previews come from Deezer’s public API, matched on artist and title. No match, no preview: the generated cover stays." },
 ];
 
 export default function HowItWorksPage() {

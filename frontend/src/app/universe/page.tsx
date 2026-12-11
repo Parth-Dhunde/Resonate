@@ -16,10 +16,10 @@ export default function UniversePage() {
       <header className="mb-10 grid gap-6 md:grid-cols-12 md:items-end">
         <div className="md:col-span-8">
           <p className="eyebrow mb-4">Song universe</p>
-          <SplitWords text="Every song, mapped by meaning." accent={["meaning."]} className="font-display text-[clamp(2.75rem,7vw,6rem)] font-extrabold leading-[0.95] tracking-[-0.045em]" />
+          <SplitWords text="Songs, mapped by meaning." accent={["meaning."]} className="font-display text-[clamp(2.75rem,7vw,6rem)] font-extrabold leading-[0.95] tracking-[-0.045em]" />
         </div>
         <p className="text-fg-2 md:col-span-4">
-          Lyrics projected to 2D with t-SNE, coloured by KMeans cluster. Labels are each cluster&apos;s top TF-IDF terms. Scroll to zoom, drag to pan, click a dot to open it.
+          The most-played songs, placed by what their lyrics are about and coloured by cluster. Each label is its cluster&apos;s defining words. Scroll to zoom, drag to pan, click a dot to open it.
         </p>
       </header>
       <UniverseMap />

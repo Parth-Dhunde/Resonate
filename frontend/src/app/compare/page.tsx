@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EqLoader } from "@/components/ui/States";
-import { LabView } from "./LabView";
+import { CompareView } from "./CompareView";
 
-export const metadata: Metadata = { title: "Lab: compare methods" };
+export const metadata: Metadata = { title: "Compare: two ways to read lyrics" };
 
-export default function LabPage() {
+export default function ComparePage() {
   return (
     <Suspense fallback={<EqLoader className="min-h-screen justify-center" />}>
-      <LabView />
+      <CompareView />
     </Suspense>
   );
 }

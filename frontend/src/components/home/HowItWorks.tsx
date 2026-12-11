@@ -1,12 +1,9 @@
 "use client";
 
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { motion } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { gsap, useGSAP } from "@/lib/gsap";
 import { cn, drawProps } from "@/lib/utils";
-
-gsap.registerPlugin(ScrollTrigger);
 
 /* ---------------------------------------------------------------- diagrams */
 function CleanDiagram() {
@@ -177,34 +174,40 @@ function StepCard({ step, i }: { step: (typeof STEPS)[number]; i: number }) {
 }
 
 export function HowItWorks({ standalone = false }: { standalone?: boolean }) {
+  // React owns `root` and never sees it move. GSAP pins `section` (inside root), so the
+  // .pin-spacer it inserts lives below root and is reverted by useGSAP before unmount.
+  const root = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
-      const el = track.current!;
-      const distance = () => el.scrollWidth - window.innerWidth + 80;
-      const tween = gsap.to(el, {
-        x: () => -distance(),
-        ease: "none",
-        scrollTrigger: {
-          trigger: section.current,
-          start: "top top",
-          end: () => `+=${distance()}`,
-          pin: true,
-          scrub: 0.8,
-          invalidateOnRefresh: true,
-          onUpdate: (st) => bar.current && (bar.current.style.transform = `scaleX(${st.progress})`),
-        },
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
+        const el = track.current!;
+        const distance = () => el.scrollWidth - window.innerWidth + 80;
+        gsap.to(el, {
+          x: () => -distance(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: section.current,
+            start: "top top",
+            end: () => `+=${distance()}`,
+            pin: section.current,
+            pinSpacing: true, // reserve the horizontal-scroll distance so the next section follows the pin
+            scrub: 0.8,
+            invalidateOnRefresh: true,
+            onUpdate: (st) => bar.current && (bar.current.style.transform = `scaleX(${st.progress})`),
+          },
+        });
       });
-      return () => tween.scrollTrigger?.kill();
-    });
-    return () => mm.revert();
-  }, []);
+    },
+    { scope: root },
+  );
 
   return (
+    <div ref={root}>
     <section ref={section} aria-labelledby="hiw-title" className="relative overflow-hidden py-24 lg:flex lg:h-screen lg:flex-col lg:justify-center lg:py-0">
       <div className="container-x mb-10 flex items-end justify-between gap-6 lg:mb-12">
         <div>
@@ -226,5 +229,6 @@ export function HowItWorks({ standalone = false }: { standalone?: boolean }) {
         ))}
       </div>
     </section>
+    </div>
   );
 }
